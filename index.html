@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mapa do Brasil — Interativo</title>
+  <style>
+    :root{
+      --bg:#0f172a;          /* slate-900 */
+      --panel:#111827;       /* gray-900 */
+      --card:#1f2937;        /* gray-800 */
+      --text:#e5e7eb;        /* gray-200 */
+      --muted:#9ca3af;       /* gray-400 */
+      --brand:#22c55e;       /* green-500 */
+      --brand-2:#10b981;     /* emerald-500 */
+      --hover:#60a5fa;       /* blue-400 */
+      --focus:#fde68a;       /* amber-200 */
+      --state:#334155;       /* slate-700 */
+      --state-hover:#3b82f6; /* blue-500 */
+      --state-active:#22c55e;/* green-500 */
+      --tooltip:#111827ee;   /* translucent */
+      --ring: 2px solid #ffffff33;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      color:var(--text);
+      background: radial-gradient(1200px 500px at 30% -10%, #0b1029 0%, #0f172a 40%), var(--bg);
+    }
+    header{
+      padding:24px 16px 8px;
+      text-align:center;
+    }
+    header h1{
+      margin:0 0 6px;
+      font-weight:700; letter-spacing:.3px;
+    }
+    header p{ margin:0; color:var(--muted); }
+
+    .wrap{
+      max-width:1200px; margin:24px auto; padding:0 16px;
+      display:grid; gap:16px;
+      grid-template-columns: 1.2fr .8fr;
+    }
+    @media (max-width: 960px){ .wrap{ grid-template-columns: 1fr; } }
+
+    .map-card, .side-card{
+      background:linear-gradient(180deg, #0f172a, #0b1220);
+      border:1px solid #1f2937; border-radius:14px; overflow:hidden;
+      box-shadow:0 10px 30px #00000055, inset 0 1px 0 #ffffff0d;
+    }
+    .map-head, .side-head{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px 14px; border-bottom:1px solid #1f2937; background:#0c1425;
+    }
+    .map-body{ padding:6px 8px 16px; }
+    .map-container{
+      position:relative; width:100%; aspect-ratio: 4 / 3; background:#0b1020;
+      border-radius:10px; border:1px solid #1f2937; overflow:hidden;
+    }
+    .map-container object{
+      width:100%; height:100%; display:block; background:transparent;
+      outline:none; border:none;
+    }
+    .legend{
+      display:flex; gap:12px; align-items:center; color:var(--muted); font-size:14px;
+      padding:10px 12px 0;
+    }
+    .dot{ width:12px; height:12px; border-radius:999px; display:inline-block; }
+    .dot-hover{ background:var(--state-hover); }
+    .dot-active{ background:var(--state-active); }
+
+    .tooltip{
+      position:absolute; pointer-events:none; z-index:10;
+      background:var(--tooltip); color:var(--text);
+      padding:8px 10px; border-radius:8px; font-size:14px; line-height:1.2;
+      border:1px solid #1f2937; box-shadow:0 8px 24px #00000077;
+      transform:translate(-50%,-120%); opacity:0; transition:opacity .12s ease;
+      min-width:120px; text-align:center; white-space:nowrap;
+    }
+    .tooltip strong{ font-weight:700 }
+    .tooltip .sub{ display:block; color:var(--muted); font-size:12px; margin-top:3px }
+
+    /* Estados dentro do SVG */
+    .estado{ fill:var(--state); cursor:pointer; transition:fill .12s ease, filter .12s ease; }
+    .estado:hover{ fill:var(--state-hover); filter:brightness(1.1); }
+    .estado:focus{ outline:none; filter:drop-shadow(0 0 0 var(--focus)); }
+    .estado[aria-current="true"]{ fill:var(--state-active); }
+
+    .sr-only{
+      position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+      clip:rect(0,0,0,0); white-space:nowrap; border:0;
+    }
+
+    .side-body{ padding:10px 14px 16px; }
+    .search{
+      display:flex; gap:8px; margin-bottom:10px;
+    }
+    .search input{
+      flex:1; padding:10px 12px; border-radius:10px; border:1px solid #374151;
+      background:#0b1220; color:var(--text);
+    }
+    .search button{
+      padding:10px 14px; border-radius:10px; border:1px solid #374151;
+      background:#0b1220; color:var(--text); cursor:pointer;
+    }
+    .list{
+      display:grid; grid-template-columns:1fr 1fr; gap:8px;
+    }
+    @media (max-width:600px){ .list{ grid-template-columns:1fr; } }
+    .list a{
+      display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px;
+      background:#0b1220; border:1px solid #1f2937; color:var(--text); text-decoration:none;
+    }
+    .badge{
+      font-size:12px; color:#0b1220; background:var(--brand); border-radius:999px; padding:2px 8px; font-weight:700;
+    }
+    .muted{ color:var(--muted); font-size:12px; margin-left:auto; }
+    .foot{
+      padding:10px 14px; border-top:1px solid #1f2937; color:var(--muted); font-size:12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mapa do Brasil — Estados clicáveis</h1>
+    <p>Passe o mouse para ver o nome. Clique no estado para ir à página correspondente.</p>
+  </header>
+
+  <main class="wrap" aria-label="Mapa do Brasil interativo">
+    <section class="map-card" aria-labelledby="mapa-title">
+      <div class="map-head">
+        <h2 id="mapa-title" style="margin:0;font-size:18px;">Mapa interativo</h2>
+        <span class="muted">100% responsivo • Acessível • Rápido</span>
+      </div>
+      <div class="map-body">
+        <div class="map-container" id="map-container">
+          <!-- Carregue um SVG com os estados identificados pelas siglas (ex.: id="AM", id="BA", etc.) -->
+          <object id="br-map" data="br-map.svg" type="image/svg+xml" aria-label="Mapa do Brasil"></object>
+          <div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true"></div>
+        </div>
+        <div class="legend">
+          <span class="dot dot-hover"></span> <span>Hover</span>
+          <span class="dot dot-active"></span> <span>Selecionado</span>
+        </div>
+      </div>
+      <div class="foot">Dica: no celular, toque uma vez para visualizar o nome; toque novamente para abrir.</div>
+    </section>
+
+    <aside class="side-card" aria-labelledby="lista-title">
+      <div class="side-head">
+        <h2 id="lista-title" style="margin:0;font-size:18px;">Estados</h2>
+        <span class="badge">26</span>
+      </div>
+      <div class="side-body">
+        <div class="search" role="search">
+          <input id="q" type="search" placeholder="Buscar estado (nome ou sigla)..." autocomplete="off" />
+          <button id="clear">Limpar</button>
+        </div>
+        <nav class="list" id="lista-estados" aria-label="Lista de estados"></nav>
+      </div>
+      <div class="foot">Lista serve como fallback se o SVG não carregar.</div>
+    </aside>
+  </main>
+
+  <script>
+    // Tabela de estados (26) apontando para páginas internas (ajuste os hrefs conforme seu projeto)
+    const ESTADOS = [
+      {uf:"AC", nome:"Acre", href:"estados/AC.html"},
+      {uf:"AL", nome:"Alagoas", href:"estados/AL.html"},
+      {uf:"AM", nome:"Amazonas", href:"estados/AM.html"},
+      {uf:"AP", nome:"Amapá", href:"estados/AP.html"},
+      {uf:"BA", nome:"Bahia", href:"estados/BA.html"},
+      {uf:"CE", nome:"Ceará", href:"estados/CE.html"},
+      {uf:"ES", nome:"Espírito Santo", href:"estados/ES.html"},
+      {uf:"GO", nome:"Goiás", href:"estados/GO.html"},
+      {uf:"MA", nome:"Maranhão", href:"estados/MA.html"},
+      {uf:"MG", nome:"Minas Gerais", href:"estados/MG.html"},
+      {uf:"MS", nome:"Mato Grosso do Sul", href:"estados/MS.html"},
+      {uf:"MT", nome:"Mato Grosso", href:"estados/MT.html"},
+      {uf:"PA", nome:"Pará", href:"estados/PA.html"},
+      {uf:"PB", nome:"Paraíba", href:"estados/PB.html"},
+      {uf:"PE", nome:"Pernambuco", href:"estados/PE.html"},
+      {uf:"PI", nome:"Piauí", href:"estados/PI.html"},
+      {uf:"PR", nome:"Paraná", href:"estados/PR.html"},
+      {uf:"RJ", nome:"Rio de Janeiro", href:"estados/RJ.html"},
+      {uf:"RN", nome:"Rio Grande do Norte", href:"estados/RN.html"},
+      {uf:"RO", nome:"Rondônia", href:"estados/RO.html"},
+      {uf:"RR", nome:"Roraima", href:"estados/RR.html"},
+      {uf:"RS", nome:"Rio Grande do Sul", href:"estados/RS.html"},
+      {uf:"SC", nome:"Santa Catarina", href:"estados/SC.html"},
+      {uf:"SE", nome:"Sergipe", href:"estados/SE.html"},
+      {uf:"SP", nome:"São Paulo", href:"estados/SP.html"},
+      {uf:"TO", nome:"Tocantins", href:"estados/TO.html"},
+      // Dica: se quiser incluir o DF também, basta adicionar:
+      // {uf:"DF", nome:"Distrito Federal", href:"estados/DF.html"},
+    ];
+
+    // Cria lista de fallback e busca
+    const $lista = document.getElementById('lista-estados');
+    const $q = document.getElementById('q');
+    const $clear = document.getElementById('clear');
+
+    function renderLista(filtro=""){
+      $lista.innerHTML = "";
+      const needle = filtro.trim().toLowerCase();
+      ESTADOS
+        .filter(e => !needle || e.uf.toLowerCase().includes(needle) || e.nome.toLowerCase().includes(needle))
+        .forEach(e => {
+          const a = document.createElement('a');
+          a.href = e.href;
+          a.innerHTML = `<span class="badge">${e.uf}</span> ${e.nome} <span class="muted">abrir</span>`;
+          a.setAttribute('data-uf', e.uf);
+          $lista.appendChild(a);
+        });
+    }
+    renderLista();
+    $q.addEventListener('input', e => renderLista(e.target.value));
+    $clear.addEventListener('click', () => { $q.value=""; renderLista(""); $q.focus(); });
+
+    // Tooltip
+    const $tooltip = document.getElementById('tooltip');
+    const $container = document.getElementById('map-container');
+
+    function showTooltip(x, y, content){
+      $tooltip.innerHTML = content;
+      $tooltip.style.left = x + "px";
+      $tooltip.style.top = y + "px";
+      $tooltip.style.opacity = 1;
+      $tooltip.setAttribute('aria-hidden', 'false');
+    }
+    function hideTooltip(){
+      $tooltip.style.opacity = 0;
+      $tooltip.setAttribute('aria-hidden', 'true');
+    }
+
+    // Conecta o SVG
+    const $obj = document.getElementById('br-map');
+    $obj.addEventListener('load', () => {
+      const svgDoc = $obj.contentDocument;
+      if(!svgDoc) return;
+
+      // Para funcionar, garanta que cada estado no SVG tenha id com a sigla (ex.: id="AM")
+      const byUF = Object.fromEntries(ESTADOS.map(e => [e.uf, e]));
+
+      ESTADOS.forEach(e => {
+        const el = svgDoc.getElementById(e.uf);
+        if(!el) return;
+
+        // Marca como interativo
+        el.classList.add('estado');
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'link');
+        el.setAttribute('aria-label', `${e.nome} (${e.uf}) — abrir página`);
+        el.setAttribute('data-uf', e.uf);
+
+        // Hover / tooltip
+        const onEnter = (ev) => {
+          const rect = $container.getBoundingClientRect();
+          const x = (ev.clientX ?? 0) - rect.left;
+          const y = (ev.clientY ?? 0) - rect.top;
+          showTooltip(x, y, `<strong>${e.nome}</strong><span class="sub">${e.uf} • Clique para abrir</span>`);
+        };
+        const onMove = (ev) => {
+          const rect = $container.getBoundingClientRect();
+          const x = (ev.clientX ?? 0) - rect.left;
+          const y = (ev.clientY ?? 0) - rect.top;
+          showTooltip(x, y, `<strong>${e.nome}</strong><span class="sub">${e.uf} • Clique para abrir</span>`);
+        };
+        const onLeave = () => hideTooltip();
+
+        el.addEventListener('mouseenter', onEnter, {passive:true});
+        el.addEventListener('mousemove', onMove, {passive:true});
+        el.addEventListener('mouseleave', onLeave, {passive:true});
+        el.addEventListener('touchstart', (ev) => {
+          const t = ev.touches[0];
+          const rect = $container.getBoundingClientRect();
+          showTooltip(t.clientX - rect.left, t.clientY - rect.top, `<strong>${e.nome}</strong><span class="sub">${e.uf} • Toque novamente para abrir</span>`);
+        }, {passive:true});
+
+        // Clique
+        el.addEventListener('click', () => {
+          el.setAttribute('aria-current','true');
+          window.location.href = e.href; // troque para window.open(e.href, '_blank') se preferir nova aba
+        });
+
+        // Teclado
+        el.addEventListener('keydown', (ev) => {
+          if(ev.key === 'Enter' || ev.key === ' '){
+            ev.preventDefault();
+            window.location.href = e.href;
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
